@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.21)
+project(agv_mpc_control_sim CXX)
+
+# C++17 for the whole project (plan v1.3)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(MSVC)
+  # /W4: high warning level; /utf-8: source files are UTF-8 (Chinese comments)
+  add_compile_options(/W4 /utf-8)
+endif()
+
+# Dependencies come from vcpkg (see vcpkg.json). The toolchain file is
+# wired in CMakePresets.json, so plain `cmake --preset windows` works.
+find_package(Eigen3 CONFIG REQUIRED)
+find_package(OsqpEigen CONFIG REQUIRED)
+find_package(GTest CONFIG REQUIRED)
+
+# Smoke executable: proves Eigen + compiler work end to end (D1).
+add_executable(mpc_smoke src/main.cpp)
+target_link_libraries(mpc_smoke PRIVATE Eigen3::Eigen)
+
+# Unit tests (GoogleTest). Algorithm test files are added day by day.
+enable_testing()
+add_executable(mpc_tests tests/test_smoke.cpp)
+target_link_libraries(mpc_tests PRIVATE
+  GTest::gtest_main
+  Eigen3::Eigen
+  OsqpEigen::OsqpEigen
+)
+include(GoogleTest)
+gtest_discover_tests(mpc_tests)

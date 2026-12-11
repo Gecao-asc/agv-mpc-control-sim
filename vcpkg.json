@@ -1,0 +1,1 @@
+{"dependencies":["eigen3","gtest","osqp-eigen"],"description":"C++ LTV-MPC trajectory tracking control for a differential-drive AGV","name":"agv-mpc-control-sim","version":"0.1.0"}
