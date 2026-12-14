@@ -17,8 +17,13 @@ find_package(Eigen3 CONFIG REQUIRED)
 find_package(OsqpEigen CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 
-# Core algorithm library (D2: kinematics, D3: reference).
-add_library(mpc_core src/kinematics.cpp src/reference.cpp)
+# Core algorithm library (D2: kinematics, D3: reference,
+# D4: linearization).
+add_library(mpc_core
+src/kinematics.cpp
+src/reference.cpp
+src/linearization.cpp
+)
 target_include_directories(mpc_core PUBLIC include)
 target_link_libraries(mpc_core PUBLIC Eigen3::Eigen)
 # Smoke executable: proves Eigen + compiler work end to end (D1).
@@ -27,16 +32,18 @@ target_link_libraries(mpc_smoke PRIVATE mpc_core)
 # D3 demo: builds the reference profile CSV from a path CSV.
 add_executable(reference_demo src/reference_demo.cpp)
 target_link_libraries(reference_demo PRIVATE mpc_core)
-# Unit tests (GoogleTest). Algorithm test files are added day by day.enable_testing()
+# Unit tests (GoogleTest). Algorithm test files are added day by day.
+enable_testing()
 add_executable(mpc_tests
 tests/test_smoke.cpp
 tests/test_kinematics.cpp
 tests/test_reference.cpp
-)
+tests/test_linearization.cpp
+) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main
 mpc_core
 OsqpEigen::OsqpEigen
-)
+) 
 include(GoogleTest)
 gtest_discover_tests(mpc_tests)
