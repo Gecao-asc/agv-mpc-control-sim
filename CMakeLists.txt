@@ -18,12 +18,13 @@ find_package(OsqpEigen CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 
 # Core algorithm library (D2: kinematics, D3: reference,
-# D4: linearization, D5: dare).
+# D4: linearization, D5: dare, D6: ocp condensing).
 add_library(mpc_core
 src/kinematics.cpp
 src/reference.cpp
 src/linearization.cpp
 src/dare.cpp
+src/ocp_problem.cpp
 ) 
 target_include_directories(mpc_core PUBLIC include)
 target_link_libraries(mpc_core PUBLIC Eigen3::Eigen)
@@ -41,7 +42,8 @@ tests/test_kinematics.cpp
 tests/test_reference.cpp
 tests/test_linearization.cpp
 tests/test_dare.cpp
-) 
+tests/test_condensing.cpp
+)
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main
 mpc_core
