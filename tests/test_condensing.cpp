@@ -336,9 +336,12 @@ TEST(Condensing, SingleStageHandComputed) {
       2.0 * stage.B.transpose() * prob.terminal_P * (stage.A * e0 + stage.g);
   EXPECT_LT((mpc::qpGradient(cond, e0) - f_expected).cwiseAbs().maxCoeff(),
             1e-12);
-  EXPECT_LT((cond.Phi - stage.A).cwiseAbs().maxCoeff(), 1e-12);
-  EXPECT_LT((cond.S - stage.B).cwiseAbs().maxCoeff(), 1e-12);
-  EXPECT_LT((cond.d - stage.g).cwiseAbs().maxCoeff(), 1e-12);
+  const Eigen::MatrixXd phi_diff = cond.Phi - stage.A;
+  const Eigen::MatrixXd s_diff = cond.S - stage.B;
+  const Eigen::VectorXd d_diff = cond.d - stage.g;
+  EXPECT_LT(phi_diff.cwiseAbs().maxCoeff(), 1e-12);
+  EXPECT_LT(s_diff.cwiseAbs().maxCoeff(), 1e-12);
+  EXPECT_LT(d_diff.cwiseAbs().maxCoeff(), 1e-12);
 }
 
 TEST(Condensing, RejectsBadProblemSizes) {
