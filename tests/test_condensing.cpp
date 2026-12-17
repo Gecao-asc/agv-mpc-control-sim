@@ -249,7 +249,8 @@ TEST(Condensing, UnconstrainedSolutionIsStationary) {
   const mpc::State e0 = sampleE0();
   const Eigen::VectorXd u_star = mpc::solveUnconstrained(cond, e0);
   const Eigen::VectorXd grad = cond.H * u_star + mpc::qpGradient(cond, e0);
-  EXPECT_LT(grad.cwiseAbs().maxCoeff(), 1e-9);
+  const Eigen::VectorXd grad_abs = grad.cwiseAbs();
+  EXPECT_LT(grad_abs.maxCoeff(), 1e-9);
   EXPECT_LT(mpc::qpCost(cond, e0, u_star),
             mpc::qpCost(cond, e0, Eigen::VectorXd::Zero(10)));
 }
@@ -341,7 +342,7 @@ TEST(Condensing, SingleStageHandComputed) {
   const Eigen::VectorXd d_diff = cond.d - stage.g;
   EXPECT_LT(phi_diff.cwiseAbs().maxCoeff(), 1e-12);
   EXPECT_LT(s_diff.cwiseAbs().maxCoeff(), 1e-12);
-  EXPECT_LT(d_diff.cwiseAbs().maxCoeff(), 1e-12);
+  EXPECT_LT(d_diff.lpNorm<Eigen::Infinity>(), 1e-12);
 }
 
 TEST(Condensing, RejectsBadProblemSizes) {
