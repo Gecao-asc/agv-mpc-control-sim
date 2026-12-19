@@ -19,7 +19,7 @@ find_package(GTest CONFIG REQUIRED)
 
 # Core algorithm library (D2: kinematics, D3: reference,
 # D4: linearization, D5: dare, D6: ocp condensing,
-# D7: qp constraints + scaling).
+# D7: qp constraints + scaling, D8: qp solvers).
 add_library(mpc_core
 src/kinematics.cpp
 src/reference.cpp
@@ -27,9 +27,10 @@ src/linearization.cpp
 src/dare.cpp
 src/ocp_problem.cpp
 src/qp_problem.cpp
+src/qp_solver.cpp
 ) 
 target_include_directories(mpc_core PUBLIC include)
-target_link_libraries(mpc_core PUBLIC Eigen3::Eigen)
+target_link_libraries(mpc_core PUBLIC Eigen3::Eigen OsqpEigen::OsqpEigen)
 # Smoke executable: proves Eigen + compiler work end to end (D1).
 add_executable(mpc_smoke src/main.cpp)
 target_link_libraries(mpc_smoke PRIVATE mpc_core)
@@ -46,6 +47,7 @@ tests/test_linearization.cpp
 tests/test_dare.cpp
 tests/test_condensing.cpp
 tests/test_qp_problem.cpp
+tests/test_qp_solver.cpp
 ) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main
