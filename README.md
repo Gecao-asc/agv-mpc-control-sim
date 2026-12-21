@@ -4,8 +4,7 @@ C++ LTV-MPC trajectory tracking control for a differential-drive AGV.
 Hand-written C++17 core (CMake + vcpkg, Eigen, OSQP/osqp-eigen,
 GoogleTest); Python only exports assets and plots results.
 
-Status: D1 toolchain verification (see docs/D1_GUIDE.md).
-Full plan: docs/PLAN_v1.3.md. Daily schedule: docs/DAILY_CHECKLIST.md.
+Status: controller core complete (D9 of 22); experiments in progress.
 
 ## Build (Windows, MSVC + vcpkg)
 

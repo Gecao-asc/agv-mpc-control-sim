@@ -3,5 +3,4 @@ vcpkg_installed/
 .vs/
 out/
 *.user
-results/*.csv
 results/*.png
