@@ -19,7 +19,8 @@ find_package(GTest CONFIG REQUIRED)
 
 # Core algorithm library (D2: kinematics, D3: reference,
 # D4: linearization, D5: dare, D6: ocp condensing,
-# D7: qp constraints + scaling, D8: qp solvers).
+# D7: qp constraints + scaling, D8: qp solvers,
+# D9: mpc controller).
 add_library(mpc_core
 src/kinematics.cpp
 src/reference.cpp
@@ -28,6 +29,7 @@ src/dare.cpp
 src/ocp_problem.cpp
 src/qp_problem.cpp
 src/qp_solver.cpp
+src/controller.cpp
 ) 
 target_include_directories(mpc_core PUBLIC include)
 target_link_libraries(mpc_core PUBLIC Eigen3::Eigen OsqpEigen::OsqpEigen)
@@ -48,6 +50,7 @@ tests/test_dare.cpp
 tests/test_condensing.cpp
 tests/test_qp_problem.cpp
 tests/test_qp_solver.cpp
+tests/test_controller.cpp
 ) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main

@@ -20,7 +20,11 @@ namespace mpc{
 
     void OsqpQpSolver::reset() {
         solver_.clearSolver();
+        solver_.data()->clearHessianMatrix();
+        solver_.data()->clearLinearConstraintsMatrix();
         initialized_ = false;
+        num_vars_ = 0;
+        num_constraints_ = 0;
         prev_x_.resize(0);
         prev_y_.resize(0);
     }
