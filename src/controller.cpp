@@ -24,7 +24,7 @@ namespace mpc {
     }  // namespace
 
     MpcController::MpcController(MpcControllerSettings settings)
-    : settings_(settings), solver_(settings.solver) {
+    : settings_(settings), solver_(settings.solver), trigger_(settings.trigger) {
         if (!validateConfig(settings_.cfg) ||
             !settings_.weights.Q.allFinite() ||
             !settings_.weights.R.allFinite() ||
@@ -37,16 +37,39 @@ namespace mpc {
             settings_.solver.pg_tol <= 0.0) {
             throw std::invalid_argument("MpcController: bad settings");
         }
+        if (!std::isfinite(settings_.guard.max_position_error) ||
+            settings_.guard.max_position_error <= 0.0 ||
+            !std::isfinite(settings_.guard.max_heading_error) ||
+            settings_.guard.max_heading_error <= 0.0) {
+            throw std::invalid_argument("invalid guard settings");
+        }
         terminal_P_ = nominalTerminalP(settings_.weights, settings_.cfg.dt);
+        stages_.reserve(settings_.cfg.horizon_N);
+        f_ = Eigen::VectorXd::Zero(2 * settings_.cfg.control_M);
+        f_scaled_ = Eigen::VectorXd::Zero(2 * settings_.cfg.control_M);
+        shifted_ = Eigen::VectorXd::Zero(2 * settings_.cfg.control_M);
+        du_ = Eigen::VectorXd::Zero(2 * settings_.cfg.control_M);
+        predicted_ = Eigen::VectorXd::Zero(5 * settings_.cfg.horizon_N);
     }
 
-   void MpcController::reset() {
+    void MpcController::reset() {
         solver_.reset();
         prepared_ = false;
         prev_du_.resize(0);
         has_last_ = false;
         last_u_cmd_ = Control::Zero();
         prepare_ms_ = 0.0;
+        trigger_.reset();
+        has_prev_prediction_ = false;
+    }
+
+    ControllerBufferStats MpcController::bufferStats() const {
+        ControllerBufferStats stats;
+        stats.stage_capacity = stages_.capacity();
+        stats.gradient_capacity = static_cast<std::size_t>(f_.size());
+        stats.du_capacity = static_cast<std::size_t>(du_.size());
+        stats.predicted_capacity = static_cast<std::size_t>(predicted_.size());
+        return stats;
     }
 
     ReferenceWindow buildReferenceWindow(const ReferencePath& ref, double s_start, const MpcConfig& cfg){
@@ -136,14 +159,13 @@ namespace mpc {
         const auto t0 = std::chrono::steady_clock::now();
         const MpcConfig& cfg = settings_.cfg; 
         window_ = buildReferenceWindow(ref, s_start, cfg);
-        std::vector<Linearization> stages;
-        stages.reserve(cfg.horizon_N);
+        stages_.clear();
         for(int k = 0; k < cfg.horizon_N; ++k){
-            stages.push_back(linearizeError(window_.refs[k], window_.refs[k+1],
+            stages_.push_back(linearizeError(window_.refs[k], window_.refs[k+1],
                                 window_.u_ref[k], cfg.dt));
         }
         OcpProblem prob;
-        prob.stages = stages;
+        prob.stages = stages_;
         prob.u_ref = window_.u_ref;
         prob.refs = window_.refs;
         prob.weights = settings_.weights;
@@ -158,44 +180,101 @@ namespace mpc {
                             .count();
     }
 
-    MpcOutput MpcController::feedback(const State& x){
-        if(!prepared_) throw std::logic_error("feedback: feedback before prepare");
-        const auto t0 = std::chrono::steady_clock::now();
-        const MpcConfig& cfg = settings_.cfg; 
-        Control u_pipeline = has_last_ ? last_u_cmd_ : window_.u_ref[0];
-        double delay_horizon = settings_.delay_compensation ? cfg.tau : 0.0;
-        State x_opt = (delay_horizon > 0.0) ? predictDelayedState(x, u_pipeline, delay_horizon, cfg.dt) : x;
-        State e0 = errorState(x_opt, window_.refs[0]);
-        Eigen::VectorXd f = qpGradient(cond_, e0);
-        QpBounds bounds = evaluateBounds(cons_, e0);
-        Eigen::VectorXd f_scaled = scaled_.scale.cwiseProduct(f);
-        std::optional<Eigen::VectorXd> warm;
-        if (prev_du_.size() == 2 * cfg.control_M) {
-            Eigen::VectorXd shifted = shiftControlSequence(prev_du_, cfg.control_M);
-            warm = shifted.cwiseQuotient(scaled_.scale);
+    MpcOutput MpcController::feedback(const State& x) {
+        if (!prepared_) {
+            throw std::logic_error("feedback: feedback before prepare");
         }
-        QpResult qp = solver_.solve(scaled_.H, f_scaled, scaled_.A, 
-                            bounds.lower, bounds.upper, warm);
-        Eigen::VectorXd du = ((qp.status == QpStatus::kSolved ||
-                                qp.status == QpStatus::kSolvedInaccurate) &&
-                                qp.x.size() == 2 * cfg.control_M)
-                                    ? unscaleSolution(scaled_, qp.x)
-                                    : Eigen::VectorXd::Zero(2 * cfg.control_M);
-        Control u_cmd = window_.u_ref[0] + du.segment<2>(0);
-        u_cmd[kA] = std::clamp(u_cmd[kA], -cfg.a_max, cfg.a_max);
-        u_cmd[kAlpha] = std::clamp(u_cmd[kAlpha], -cfg.alpha_max, cfg.alpha_max);
+        const auto t0 = std::chrono::steady_clock::now();
+        const MpcConfig& cfg = settings_.cfg;
+        Control u_pipeline = has_last_ ? last_u_cmd_ : window_.u_ref[0];
+        double delay_horizon =
+            settings_.delay_compensation ? cfg.tau : 0.0;
+        State x_opt = (delay_horizon > 0.0)
+                        ? predictDelayedState(x, u_pipeline,
+                                                delay_horizon, cfg.dt)
+                        : x;
+        State e0 = errorState(x_opt, window_.refs[0]);
 
-        if (qp.status == QpStatus::kSolved ||
-            qp.status == QpStatus::kSolvedInaccurate) {
-            prev_du_ = du;
+        double deviation = 0.0;
+        if (has_prev_prediction_) {
+            State diff = e0 - prev_predicted_e1_;
+            deviation = std::sqrt(
+                settings_.weights.Q.diagonal()
+                    .cwiseProduct(diff)
+                    .dot(diff));
+        }
+        double error_q_norm = std::sqrt(std::max(
+            0.0, e0.dot(settings_.weights.Q * e0)));
+        bool guard_triggered =
+            guardViolated(e0, settings_.guard);
+
+        TriggerDecision decision;
+        if (!guard_triggered) {
+            decision = trigger_.decide(deviation, error_q_norm,
+                                    cfg.dt);
+        }
+
+        bool resolved = false;
+        FallbackLevel fallback_level = FallbackLevel::kNone;
+        Control u_cmd = Control::Zero();
+        QpResult qp;
+
+        auto apply_fallback = [&]() {
+            if (prev_du_.size() == 2 * cfg.control_M) {
+                du_ = shiftControlSequence(prev_du_, cfg.control_M);
+                fallback_level = FallbackLevel::kShiftedSequence;
+                u_cmd = clampCommand(
+                    window_.u_ref[0] + du_.segment<2>(0), cfg);
+            } else {
+                du_ = Eigen::VectorXd::Zero(2 * cfg.control_M);
+                fallback_level = FallbackLevel::kSafeStop;
+                u_cmd = safeStopCommand(x_opt, cfg);
+            }
+        };
+
+        if (guard_triggered || !decision.resolve) {
+            apply_fallback();
+        } else {
+            f_ = qpGradient(cond_, e0);
+            bounds_ = evaluateBounds(cons_, e0);
+            f_scaled_ = scaled_.scale.cwiseProduct(f_);
+            std::optional<Eigen::VectorXd> warm;
+            if (prev_du_.size() == 2 * cfg.control_M) {
+                shifted_ =
+                    shiftControlSequence(prev_du_, cfg.control_M);
+                warm = shifted_.cwiseQuotient(scaled_.scale);
+            }
+            qp = solver_.solve(scaled_.H, f_scaled_, scaled_.A,
+                            bounds_.lower, bounds_.upper, warm);
+            if ((qp.status == QpStatus::kSolved ||
+                qp.status == QpStatus::kSolvedInaccurate) &&
+                qp.x.size() == 2 * cfg.control_M) {
+                du_ = unscaleSolution(scaled_, qp.x);
+                resolved = true;
+                u_cmd = clampCommand(
+                    window_.u_ref[0] + du_.segment<2>(0), cfg);
+            } else {
+                apply_fallback();
+            }
+        }
+
+        predicted_ = predictStacked(cond_, e0, du_);
+        if (fallback_level == FallbackLevel::kSafeStop) {
+            prev_du_.resize(0);
+            has_prev_prediction_ = false;
+            trigger_.reset();
+        } else {
+            prev_du_ = du_;
+            prev_predicted_e1_ = predicted_.segment<kNx>(0);
+            has_prev_prediction_ = true;
         }
         last_u_cmd_ = u_cmd;
         has_last_ = true;
 
         MpcOutput out;
         out.u_cmd = u_cmd;
-        out.du_sequence = du;
-        out.predicted_errors = predictStacked(cond_, e0, du);
+        out.du_sequence = du_;
+        out.predicted_errors = predicted_;
         out.e0 = e0;
         out.ref0 = window_.refs[0];
         out.status = qp.status;
@@ -205,11 +284,19 @@ namespace mpc {
         out.warm_started = qp.warm_started;
         out.delay_compensated = delay_horizon > 0.0;
         out.delay_horizon = delay_horizon;
-        out.costs = computeCostDiagnostics(cond_, settings_.weights, terminal_P_,
-                                        e0, du);
+        out.costs = computeCostDiagnostics(
+            cond_, settings_.weights, terminal_P_, e0, du_);
         out.prepare_ms = prepare_ms_;
+        out.resolved = resolved;
+        out.guard_triggered = guard_triggered;
+        out.fallback_level = fallback_level;
+        out.trigger_deviation = deviation;
+        out.trigger_eta = decision.eta;
+        out.steps_since_solve = decision.steps_since_solve;
         const auto t1 = std::chrono::steady_clock::now();
-        out.feedback_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        out.feedback_ms =
+            std::chrono::duration<double, std::milli>(t1 - t0)
+                .count();
         return out;
     }
 

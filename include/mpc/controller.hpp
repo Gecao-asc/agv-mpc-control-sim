@@ -1,15 +1,19 @@
 #pragma once
 
 #include <Eigen/Core>
+#include <cstddef>
 #include <vector>
 
-#include "mpc/config.hpp"      // MpcConfig
-#include "mpc/dare.hpp"        // StageWeights, MatrixA, defaultStageWeights
-#include "mpc/ocp_problem.hpp" // CondensedOcp
-#include "mpc/qp_problem.hpp"  // QpConstraints, ScaledQp
-#include "mpc/qp_solver.hpp"   // OsqpQpSolver, QpResult, QpStatus
-#include "mpc/reference.hpp"   // ReferencePath, RefPoint
-#include "mpc/types.hpp"       // State, Control
+#include "mpc/config.hpp"         // MpcConfig
+#include "mpc/dare.hpp"           // StageWeights, MatrixA, defaultStageWeights
+#include "mpc/linearization.hpp"  // Linearization
+#include "mpc/ocp_problem.hpp"    // CondensedOcp
+#include "mpc/qp_problem.hpp"     // QpConstraints, QpBounds, ScaledQp
+#include "mpc/qp_solver.hpp"      // OsqpQpSolver, QpResult, QpStatus
+#include "mpc/reference.hpp"      // ReferencePath, RefPoint
+#include "mpc/safety.hpp"         // GuardSettings, FallbackLevel
+#include "mpc/trigger_policy.hpp" // TriggerSettings, TriggerPolicy
+#include "mpc/types.hpp"          // State, Control
 
 namespace mpc {
 
@@ -19,6 +23,8 @@ namespace mpc {
         QpSolverSettings solver;
         bool enable_corridor = true;
         bool delay_compensation = true;
+        GuardSettings guard;
+        TriggerSettings trigger;
     };
 
     struct ReferenceWindow {
@@ -52,7 +58,20 @@ namespace mpc {
         double delay_horizon = 0.0; // tau actually used (0 if off)
         CostDiagnostics costs;
         double prepare_ms = 0.0;
+        bool resolved = true; // QP actually solved this cycle
+        bool guard_triggered = false;
+        FallbackLevel fallback_level = FallbackLevel::kNone;
+        double trigger_deviation = 0.0;
+        double trigger_eta = 0.0;
+        int steps_since_solve = 0;
         double feedback_ms = 0.0;
+    };
+
+    struct ControllerBufferStats {
+        std::size_t stage_capacity = 0;
+        std::size_t gradient_capacity = 0;
+        std::size_t du_capacity = 0;
+        std::size_t predicted_capacity = 0;
     };
 
     ReferenceWindow buildReferenceWindow(const ReferencePath& ref, double s_start, const MpcConfig& cfg);
@@ -64,6 +83,7 @@ namespace mpc {
 
     class MpcController {
         public:
+            ControllerBufferStats bufferStats() const;
             explicit MpcController(MpcControllerSettings settings = {});
             MpcController(const MpcController&) = delete;
             MpcController& operator=(const MpcController&) = delete;
@@ -90,6 +110,16 @@ namespace mpc {
             Control last_u_cmd_ = Control::Zero();
             bool has_last_ = false;
             double prepare_ms_ = 0.0;
+            TriggerPolicy trigger_;
+            State prev_predicted_e1_ = State::Zero();
+            bool has_prev_prediction_ = false;
+            std::vector<Linearization> stages_;
+            Eigen::VectorXd f_;
+            Eigen::VectorXd f_scaled_;
+            Eigen::VectorXd shifted_;
+            Eigen::VectorXd du_;
+            Eigen::VectorXd predicted_;
+            QpBounds bounds_;
     };
 
 }  // namespace mpc

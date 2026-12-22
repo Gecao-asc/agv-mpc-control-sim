@@ -30,6 +30,8 @@ src/ocp_problem.cpp
 src/qp_problem.cpp
 src/qp_solver.cpp
 src/controller.cpp
+src/trigger_policy.cpp
+src/safety.cpp
 ) 
 target_include_directories(mpc_core PUBLIC include)
 target_link_libraries(mpc_core PUBLIC Eigen3::Eigen OsqpEigen::OsqpEigen)
@@ -51,6 +53,7 @@ tests/test_condensing.cpp
 tests/test_qp_problem.cpp
 tests/test_qp_solver.cpp
 tests/test_controller.cpp
+tests/test_safety_trigger.cpp
 ) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main
