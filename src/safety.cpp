@@ -27,4 +27,27 @@ namespace mpc{
         
         return u;
     }
+    
+    CorridorValidation validatePredictedCorridor(const Eigen::VectorXd& predicted_errors,
+        const std::vector<RefPoint>& refs){
+            if(predicted_errors.size() % kNx != 0 || refs.size() != predicted_errors.size() / kNx + 1)
+            {
+                throw std::invalid_argument("validatePredictedCorridor: size mismatch");
+            }
+            CorridorValidation result;
+            const int stages = predicted_errors.size() / kNx;
+            for(int k = 1; k <= stages; ++k){
+                double corridor = refs[k].corridor;
+                if(corridor <= 0) continue;
+                double ey = predicted_errors[kNx * (k-1) + kPy];
+                double ratio = std::abs(ey)/corridor;
+                if(ratio > result.max_ratio){
+                    result.max_ratio = ratio;
+                    result.worst_stage = k;
+                }
+            }
+            result.ok = result.max_ratio <= 1.0;
+            return result;
+
+    }
 }

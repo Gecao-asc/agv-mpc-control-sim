@@ -1,5 +1,10 @@
 #pragma once
+
+#include <Eigen/Core>
+#include <vector>
+
 #include "mpc/config.hpp"
+#include "mpc/reference.hpp"
 #include "mpc/types.hpp"
 
 namespace mpc {
@@ -14,4 +19,13 @@ namespace mpc {
     bool guardViolated(const State& e0, const GuardSettings& guard);
     Control clampCommand(Control u, const MpcConfig& cfg);
     Control safeStopCommand(const State& x, const MpcConfig& cfg);
+
+    struct CorridorValidation {
+        bool ok = true;
+        double max_ratio = 0.0; // max |ey_k| / corridor_k
+        int worst_stage = -1; // 1-based stage of max_ratio, -1 if none
+    };
+
+    CorridorValidation validatePredictedCorridor(const Eigen::VectorXd& predicted_errors,
+         const std::vector<RefPoint>& refs);
 } // namespace mpc
