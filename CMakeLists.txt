@@ -34,6 +34,7 @@ src/trigger_policy.cpp
 src/safety.cpp
 src/simulator.cpp
 src/baselines.cpp
+src/experiment.cpp 
 ) 
 target_include_directories(mpc_core PUBLIC include)
 target_link_libraries(mpc_core PUBLIC Eigen3::Eigen OsqpEigen::OsqpEigen)
@@ -43,6 +44,8 @@ target_link_libraries(mpc_smoke PRIVATE mpc_core)
 # D3 demo: builds the reference profile CSV from a path CSV.
 add_executable(reference_demo src/reference_demo.cpp)
 target_link_libraries(reference_demo PRIVATE mpc_core)
+add_executable(exp1_controllers experiments/exp1_controllers.cpp)
+target_link_libraries(exp1_controllers PRIVATE mpc_core)
 # Unit tests (GoogleTest). Algorithm test files are added day by day.
 enable_testing()
 add_executable(mpc_tests
@@ -58,11 +61,13 @@ tests/test_controller.cpp
 tests/test_safety_trigger.cpp
 tests/test_simulator.cpp
 tests/test_baselines.cpp
+tests/test_experiment.cpp 
 ) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main
 mpc_core
 OsqpEigen::OsqpEigen
+
 ) 
 include(GoogleTest)
 gtest_discover_tests(mpc_tests)

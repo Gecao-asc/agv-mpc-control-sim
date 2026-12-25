@@ -1,0 +1,73 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "mpc/baselines.hpp"
+#include "mpc/config.hpp"
+#include "mpc/reference.hpp"
+#include "mpc/simulator.hpp"
+#include "mpc/types.hpp"
+
+namespace mpc {
+// One paired initial condition for Exp.1. lateral_offset is ey0
+// (left positive), heading_offset is e_theta0.
+    struct InitialOffset {
+        int seed = 0;
+        double lateral_offset = 0.0; // m, in [-0.3, 0.3)
+        double heading_offset = 0.0; // rad, in [-0.2, 0.2)
+    };
+
+    struct EpisodeSettings {MpcConfig cfg;
+    PlantSettings plant;
+        int max_steps = 500; // fixed 25 s horizon
+        double initial_speed = 0.6; // m/s, rolling start
+        double goal_s_margin = 0.25; // reached when s >= L - margin
+        double success_lateral_limit = 0.15; // m, final |ey| budget
+    };
+
+    struct EpisodeSample {
+        int step = 0;
+        double time = 0.0;
+        double s = 0.0;
+        double lateral_error = 0.0;
+        double heading_error = 0.0;
+        double speed_error = 0.0;
+        State state = State::Zero();
+        Control command = Control::Zero(); // command issued at this sample
+    };
+
+    struct EpisodeResult {
+        bool success = false;
+        bool reached_goal = false;
+        int steps = 0; // executed control cycles
+        double arrival_time = -1.0; // s, -1 when goal never reached
+        double lateral_rms = 0.0;
+        double lateral_max_abs = 0.0;
+        double heading_rms = 0.0;
+        double heading_max_abs = 0.0;
+        double speed_rms = 0.0;
+        double delta_a_variance = 0.0;
+        double delta_alpha_variance = 0.0;
+        int command_violation_cycles = 0;
+        int state_violation_cycles = 0;
+        int saturation_cycles = 0;
+        double final_s = 0.0;
+        double final_gap = 0.0;
+        double final_lateral_error = 0.0;
+        double final_speed = 0.0;
+        std::string failure_reason; // empty when the episode ran clean
+        std::vector<EpisodeSample> samples; // steps + 1 entries
+    };
+// Called after controller.step and before the plant step, so the
+// caller can read controller-specific diagnostics for that cycle.
+    using EpisodeObserver = std::function<void(int, const State&, const Control&)>;
+    std::vector<InitialOffset> generateInitialOffsets(int count);
+    State makeInitialState(const ReferencePath& ref,
+    const InitialOffset& offset, double initial_speed);
+    EpisodeResult runEpisode(TrackingController& controller,
+        const ReferencePath& ref, const State& initial_state,
+        const EpisodeSettings& settings = {}, const EpisodeObserver& observer = {});
+} // namespace mpc
