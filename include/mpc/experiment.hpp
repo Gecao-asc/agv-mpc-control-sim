@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "mpc/baselines.hpp"
+#include "mpc/controller.hpp" 
 #include "mpc/config.hpp"
 #include "mpc/reference.hpp"
 #include "mpc/simulator.hpp"
@@ -70,4 +71,27 @@ namespace mpc {
     EpisodeResult runEpisode(TrackingController& controller,
         const ReferencePath& ref, const State& initial_state,
         const EpisodeSettings& settings = {}, const EpisodeObserver& observer = {});
-} // namespace mpc
+
+// One Exp.2 configuration: prediction horizon, lateral Q weight,
+// and whether corridor rows are enabled.
+    struct SweepVariant {
+        std::string name;
+        int horizon_N = 20;
+        double lateral_weight = 10.0;
+        bool corridor = false;
+    };
+// The 9-point N x Qey grid plus the corridor-on twin of the default.
+    std::vector<SweepVariant> exp2Variants();
+    MpcControllerSettings makeVariantSettings(const SweepVariant& variant);
+// Clearances for the synthetic gate: halfwidth 0.35 m outside
+// s in [gate_begin, gate_end], 0.08 m inside. Feed to applyCorridor.
+  std::vector<double> gateClearances(const ReferencePath& ref,
+                                   const MpcConfig& cfg,
+                                   double gate_begin = 4.0,
+                                   double gate_end = 6.0,
+                                   double gate_halfwidth = 0.08);
+// Max |lateral_error| over samples with s in [gate_begin, gate_end];
+// -1 when no sample falls inside.
+    double maxAbsLateralInGate(const EpisodeResult& result,
+    double gate_begin, double gate_end);
+    } // namespace mpc

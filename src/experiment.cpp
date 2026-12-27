@@ -203,4 +203,69 @@ namespace mpc{
                             <= settings.success_lateral_limit;
         return result;
     }
+
+    std::vector<SweepVariant> exp2Variants(){
+        std::vector<SweepVariant> variants;
+        variants.push_back({"n10_q2p5", 10, 2.5, false});
+        variants.push_back({"n10_q10", 10, 10.0, false});
+        variants.push_back({"n10_q40", 10, 40.0, false});
+        variants.push_back({"n20_q2p5", 20, 2.5, false});
+        variants.push_back({"n20_q10", 20, 10.0, false});
+        variants.push_back({"n20_q40", 20, 40.0, false});
+        variants.push_back({"n30_q2p5", 30, 2.5, false});
+        variants.push_back({"n30_q10", 30, 10.0, false});
+        variants.push_back({"n30_q40", 30, 40.0, false});
+        variants.push_back({"n20_q10_corridor", 20, 10.0, true});
+        return variants;
+    }
+
+    MpcControllerSettings makeVariantSettings(const SweepVariant& variant){
+        MpcControllerSettings settings;
+        if(variant.horizon_N < settings.cfg.control_M
+            || !finitePositive(variant.lateral_weight)) {
+            throw std::invalid_argument("makeVariantSettings: invalid variant");
+        }
+        settings.cfg.horizon_N = variant.horizon_N;
+        settings.weights.Q(kPy, kPy) = variant.lateral_weight;
+        settings.enable_corridor = variant.corridor;
+        return settings;
+    }
+
+    std::vector<double> gateClearances(const ReferencePath& ref,
+    const MpcConfig& cfg, double gate_begin, double gate_end,
+    double gate_halfwidth){
+        if(ref.points.size() < 2 || !std::isfinite(gate_begin)
+            || !std::isfinite(gate_end) || gate_begin < 0.0
+            || gate_end <= gate_begin || gate_end > ref.length
+            || !finitePositive(gate_halfwidth)){
+            throw std::invalid_argument("gateClearances: invalid input");
+        }
+
+        std::vector<double> clearances;
+        clearances.reserve(ref.points.size());
+        for (const RefPoint& point : ref.points) {
+            const double halfwidth =
+                (point.s >= gate_begin && point.s <= gate_end)
+                    ? gate_halfwidth : 0.35;
+            clearances.push_back(halfwidth + cfg.robot_radius +
+                                cfg.corridor_margin);
+        }
+        return clearances;
+    }
+
+    double maxAbsLateralInGate(const EpisodeResult& result,
+        double gate_begin, double gate_end){
+        if(!std::isfinite(gate_begin) || !std::isfinite(gate_end)
+            || gate_end < gate_begin){
+            throw std::invalid_argument("maxAbsLateralInGate: invalid gate");
+        }
+        double best = -1.0;
+        for (const EpisodeSample& sample : result.samples) {
+            if (sample.s >= gate_begin && sample.s <= gate_end) {
+                best = std::max(best, std::abs(sample.lateral_error));
+            }
+        }
+        return best;
+    }
+
 }
