@@ -297,4 +297,34 @@ namespace mpc{
         stats.p99_ms = percentile(99.0);
         return stats;
     }
+
+    std::vector<RobustnessVariant> exp3Variants(){
+        std::vector<RobustnessVariant> variants;
+        variants.push_back({"mpc_nominal", ControllerKind::kMpc,
+        {0.08, 1.0, 0.0}, true});
+        variants.push_back({"mpc_tau_delay_on", ControllerKind::kMpc,
+        {0.15, 1.0, 0.0}, true});
+        variants.push_back({"mpc_tau_delay_off", ControllerKind::kMpc,
+        {0.15, 1.0, 0.0}, false});
+        variants.push_back({"mpc_gain", ControllerKind::kMpc,
+        {0.08, 0.7, 0.0}, true});
+        variants.push_back({"mpc_drift", ControllerKind::kMpc,
+        {0.08, 1.0, 0.05}, true});
+        variants.push_back({"mpc_combined", ControllerKind::kMpc,
+        {0.15, 0.7, 0.05}, true});
+        variants.push_back({"pp_combined",
+        ControllerKind::kPurePursuit,
+        {0.15, 0.7, 0.05}, true});
+        variants.push_back({"pid_combined", ControllerKind::kPid,
+        {0.15, 0.7, 0.05}, true});
+        return variants;
+    }
+
+    MpcControllerSettings makeRobustnessControllerSettings(
+        const RobustnessVariant& variant){
+        MpcControllerSettings settings;
+        settings.enable_corridor = false;
+        settings.delay_compensation = variant.delay_compensation;
+        return settings;
+    }
 }

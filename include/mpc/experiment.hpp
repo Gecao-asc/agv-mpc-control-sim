@@ -109,4 +109,22 @@ namespace mpc {
 // non-finite samples, or a non-positive deadline.
     TimingStats summarizeTimings(std::vector<double> samples_ms,
     double deadline_ms = 50.0);
+
+    enum class ControllerKind {
+        kMpc,
+        kPurePursuit,
+        kPid,
+    };
+// One Exp.3 configuration: controller, true plant, and whether
+// delay compensation is on (MPC only).
+    struct RobustnessVariant {
+        std::string name;
+        ControllerKind kind = ControllerKind::kMpc;
+        PlantSettings plant;
+        bool delay_compensation = true;
+    };
+// Nominal, three single mismatches, tau-mismatch delay on/off,
+// combined mismatch for all three controllers.
+    std::vector<RobustnessVariant> exp3Variants();
+    MpcControllerSettings makeRobustnessControllerSettings(const RobustnessVariant& variant);
 } // namespace mpc
