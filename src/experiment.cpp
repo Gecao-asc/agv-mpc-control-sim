@@ -268,4 +268,33 @@ namespace mpc{
         return best;
     }
 
+    TimingStats summarizeTimings(std::vector<double> samples_ms, double deadline_ms){
+        if (samples_ms.empty() || !finitePositive(deadline_ms)) {
+            throw std::invalid_argument("summarizeTimings: invalid input");
+        }
+        for(double value : samples_ms){
+            if(!std::isfinite(value) || value < 0.0){
+                throw std::invalid_argument("summarizeTimings: invalid sample");
+            }
+        }
+        std::sort(samples_ms.begin(), samples_ms.end());
+        TimingStats stats;
+        stats.count = static_cast<int>(samples_ms.size());
+        double sum = 0.0;
+        for(double value : samples_ms){
+            sum += value;
+            if(value > deadline_ms) stats.deadline_misses += 1;
+        }
+        stats.mean_ms = sum / stats.count;
+        stats.max_ms = samples_ms.back();
+        auto percentile = [&](double p) {
+            int rank = static_cast<int>(std::ceil(p / 100.0 * stats.count));
+            rank = std::max(1, std::min(rank, stats.count));
+            return samples_ms[rank - 1];
+        };
+        stats.p50_ms = percentile(50.0);
+        stats.p95_ms = percentile(95.0);
+        stats.p99_ms = percentile(99.0);
+        return stats;
+    }
 }

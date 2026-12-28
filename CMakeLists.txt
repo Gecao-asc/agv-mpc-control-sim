@@ -50,6 +50,8 @@ add_executable(exp2_sweep experiments/exp2_sweep.cpp)
 target_link_libraries(exp2_sweep PRIVATE mpc_core)
 add_executable(exp2_narrow experiments/exp2_narrow.cpp)
 target_link_libraries(exp2_narrow PRIVATE mpc_core)
+add_executable(exp5_timing experiments/exp5_timing.cpp)
+target_link_libraries(exp5_timing PRIVATE mpc_core)
 # Unit tests (GoogleTest). Algorithm test files are added day by day.
 enable_testing()
 add_executable(mpc_tests
@@ -67,6 +69,7 @@ tests/test_simulator.cpp
 tests/test_baselines.cpp
 tests/test_experiment.cpp 
 tests/test_exp2.cpp 
+tests/test_exp5.cpp
 ) 
 target_link_libraries(mpc_tests PRIVATE
 GTest::gtest_main

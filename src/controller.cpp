@@ -244,8 +244,15 @@ namespace mpc {
                     shiftControlSequence(prev_du_, cfg.control_M);
                 warm = shifted_.cwiseQuotient(scaled_.scale);
             }
-            qp = solver_.solve(scaled_.H, f_scaled_, scaled_.A,
-                            bounds_.lower, bounds_.upper, warm);
+            if (settings_.solver.backend == QpBackend::kProjectedGradient) {
+                qp = solveProjectedGradient(scaled_.H, f_scaled_, scaled_.A,
+                bounds_.lower, bounds_.upper,
+                settings_.solver);
+            } 
+            else{
+                qp = solver_.solve(scaled_.H, f_scaled_, scaled_.A,
+                bounds_.lower, bounds_.upper, warm);
+            }
             if ((qp.status == QpStatus::kSolved ||
                 qp.status == QpStatus::kSolvedInaccurate) &&
                 qp.x.size() == 2 * cfg.control_M) {

@@ -13,7 +13,13 @@ namespace mpc{
         kSolverError,
     };
 
+    enum class QpBackend {
+        kOsqp,
+        kProjectedGradient,
+    };
+
     struct QpSolverSettings {
+        QpBackend backend = QpBackend::kOsqp;
         double eps_abs = 1e-7;
         double eps_rel = 1e-7;
         int max_iter = 4000;

@@ -94,4 +94,19 @@ namespace mpc {
 // -1 when no sample falls inside.
     double maxAbsLateralInGate(const EpisodeResult& result,
     double gate_begin, double gate_end);
-    } // namespace mpc
+
+    struct TimingStats {
+        int count = 0;
+        double mean_ms = 0.0;
+        double p50_ms = 0.0;
+        double p95_ms = 0.0;
+        double p99_ms = 0.0;
+        double max_ms = 0.0;
+        int deadline_misses = 0;
+    };
+
+// Nearest-rank percentiles; throws on empty input, negative or
+// non-finite samples, or a non-positive deadline.
+    TimingStats summarizeTimings(std::vector<double> samples_ms,
+    double deadline_ms = 50.0);
+} // namespace mpc
