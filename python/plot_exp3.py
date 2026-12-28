@@ -41,7 +41,7 @@ def main():
             float(r["arrival_lateral_abs"]) for r in rows)
         stats[name] = (mean(rows, "lateral_rms_until_arrival"), final_abs)
         print(f"{name} {success}/{len(rows)} "
-              f"{mean(rows, 'lateral_rms'):.4f} "
+              f"{mean(rows, 'lateral_rms_until_arrival'):.4f} "
               f"{mean(rows, 'heading_rms'):.4f} "
               f"{final_abs:.4f} "
               f"{statistics.fmean(arrivals) if arrivals else -1:.2f} "
