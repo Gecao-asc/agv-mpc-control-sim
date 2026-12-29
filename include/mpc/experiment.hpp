@@ -140,4 +140,15 @@ namespace mpc {
 // gains; max_interval fixed at 10 for all.
     std::vector<TriggerVariant> exp6Variants();
     MpcControllerSettings makeTriggerControllerSettings(const TriggerVariant& variant);
+    // One step of localization error added to the true pose.
+    struct PoseError {
+        double dx = 0.0;
+        double dy = 0.0;
+        double dtheta = 0.0;
+    };
+// Deterministic correlated pose-error replay: AR(1) noise
+// (rho=0.9, sigma_xy=0.05 m, sigma_theta=0.02 rad); with
+// kidnapped=true a 0.5 m lateral offset decays from step 200.
+    std::vector<PoseError> generatePoseErrors(int steps, int seed,bool kidnapped);
+    State applyPoseError(const State& x, const PoseError& error);
 } // namespace mpc

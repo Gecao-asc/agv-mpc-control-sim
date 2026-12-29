@@ -363,4 +363,41 @@ namespace mpc{
         return settings;
     }
 
+    std::vector<PoseError> generatePoseErrors(int steps, int seed, bool kidnapped){
+        if(steps <= 0) throw std::invalid_argument("generatePoseErrors: steps must be positive");
+        std::uint64_t state = static_cast<std::uint64_t>(seed) + 1000;
+        auto gauss = [&]() {
+        // Box-Muller: two uniforms -> one normal sample
+        double u1 = std::max(nextUnit(state), 1e-12);
+        double u2 = nextUnit(state);
+        return std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * kPi * u2);
+        };
+        const double rho = 0.9;
+        const double innov = std::sqrt(1.0 - rho * rho);
+        PoseError current;
+        std::vector<PoseError> errors;
+        errors.reserve(steps);
+        for (int step = 0; step < steps; ++step) {
+            current.dx = rho * current.dx + innov * 0.05 * gauss();
+            current.dy = rho * current.dy + innov * 0.05 * gauss();
+            current.dtheta = rho * current.dtheta + innov * 0.02 * gauss();
+            PoseError sample = current;
+            if (kidnapped && step >= 200) {
+                double t_since = (step - 200) * 0.05;
+                sample.dy += 0.5 * std::exp(-t_since / 1.0);
+            } 
+            errors.push_back(sample);
+        } 
+            return errors;
+    }
+
+    State applyPoseError(const State& x, const PoseError& error){
+        State y = x;
+        y[kPx] += error.dx;
+        y[kPy] += error.dy;
+        y[kTheta] = wrapAngle(y[kTheta] + error.dtheta);
+        return y;
+    }
+
+
 }
