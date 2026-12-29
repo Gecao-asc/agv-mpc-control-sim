@@ -58,6 +58,8 @@ add_executable(exp6_trigger experiments/exp6_trigger.cpp)
 target_link_libraries(exp6_trigger PRIVATE mpc_core)
 add_executable(exp4_localization experiments/exp4_localization.cpp)
 target_link_libraries(exp4_localization PRIVATE mpc_core)
+add_executable(demo_trajectory experiments/demo_trajectory.cpp)
+target_link_libraries(demo_trajectory PRIVATE mpc_core)
 # Unit tests (GoogleTest). Algorithm test files are added day by day.
 enable_testing()
 add_executable(mpc_tests
