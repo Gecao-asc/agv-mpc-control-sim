@@ -11,6 +11,7 @@
 #include "mpc/reference.hpp"
 #include "mpc/simulator.hpp"
 #include "mpc/types.hpp"
+#include "mpc/trigger_policy.hpp"
 
 namespace mpc {
 // One paired initial condition for Exp.1. lateral_offset is ey0
@@ -85,7 +86,7 @@ namespace mpc {
     MpcControllerSettings makeVariantSettings(const SweepVariant& variant);
 // Clearances for the synthetic gate: halfwidth 0.35 m outside
 // s in [gate_begin, gate_end], 0.08 m inside. Feed to applyCorridor.
-  std::vector<double> gateClearances(const ReferencePath& ref,
+    std::vector<double> gateClearances(const ReferencePath& ref,
                                    const MpcConfig& cfg,
                                    double gate_begin = 4.0,
                                    double gate_end = 6.0,
@@ -127,4 +128,16 @@ namespace mpc {
 // combined mismatch for all three controllers.
     std::vector<RobustnessVariant> exp3Variants();
     MpcControllerSettings makeRobustnessControllerSettings(const RobustnessVariant& variant);
+    // One Exp.6 configuration: trigger mode and its threshold.
+    struct TriggerVariant {
+        std::string name;
+        TriggerMode mode = TriggerMode::kPeriodic;
+        double static_threshold = 0.05;
+        double sigma = 0.5;
+        int max_interval = 10;
+    };
+// Periodic baseline, three static thresholds, three dynamic
+// gains; max_interval fixed at 10 for all.
+    std::vector<TriggerVariant> exp6Variants();
+    MpcControllerSettings makeTriggerControllerSettings(const TriggerVariant& variant);
 } // namespace mpc

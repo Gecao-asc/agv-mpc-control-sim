@@ -327,4 +327,40 @@ namespace mpc{
         settings.delay_compensation = variant.delay_compensation;
         return settings;
     }
+
+    std::vector<TriggerVariant> exp6Variants(){
+        std::vector<TriggerVariant> variants;
+        variants.push_back({"periodic", TriggerMode::kPeriodic,
+        0.05, 0.5, 10});
+        variants.push_back({"static_0p02", TriggerMode::kStatic,
+        0.02, 0.5, 10});
+        variants.push_back({"static_0p05", TriggerMode::kStatic,
+        0.05, 0.5, 10});
+        variants.push_back({"static_0p10", TriggerMode::kStatic,
+        0.10, 0.5, 10});
+        variants.push_back({"dynamic_0p25", TriggerMode::kDynamic,
+        0.05, 0.25, 10});
+        variants.push_back({"dynamic_0p50", TriggerMode::kDynamic,
+        0.05, 0.50, 10});
+        variants.push_back({"dynamic_1p00", TriggerMode::kDynamic,
+        0.05, 1.00, 10});
+        return variants;
+    }
+
+    MpcControllerSettings makeTriggerControllerSettings(const TriggerVariant& variant){
+       if (!std::isfinite(variant.static_threshold) ||
+            variant.static_threshold < 0.0 ||
+            !std::isfinite(variant.sigma) || variant.sigma < 0.0 ||
+            variant.max_interval < 1) {
+                throw std::invalid_argument("makeTriggerControllerSettings: invalid variant");
+        }
+        MpcControllerSettings settings;
+        settings.enable_corridor = false;
+        settings.trigger.mode = variant.mode;
+        settings.trigger.static_threshold = variant.static_threshold;
+        settings.trigger.sigma = variant.sigma;
+        settings.trigger.max_interval = variant.max_interval;
+        return settings;
+    }
+
 }
